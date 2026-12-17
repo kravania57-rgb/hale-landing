@@ -4,6 +4,12 @@
  * Також: підбір формату, відео у вікні, кнопка «Записатись» на телефоні, плашка «Оздоровча програма» до 30.11. */
 (function () {
   function val(f, n) { var el = f.querySelector('[name="' + n + '"]'); return el ? String(el.value || '').trim() : ''; }
+  function ruPhone(s) {
+    s = String(s || '').trim();
+    if (/\+\s*7/.test(s)) return true;
+    if (/[^\d\s()+.-]/.test(s)) return false;
+    return (s.charAt(0) === '+' ? /^92\d{8}$/ : /^(7\d{10}|007\d{10}|8[3-9]\d{9}|9\d{9})$/).test(s.replace(/\D/g, ''));
+  }
   function cookie(n) { var m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }
   function source() {
     var u = [];
@@ -23,6 +29,12 @@
     if (!url || f.dataset.fallback === '1') return;           // FormSubmit як раніше
     e.preventDefault();
     if (val(f, '_honey')) return;
+    var ct = f.querySelector('[name="Контакт"]');
+    if (ct && ruPhone(ct.value)) {                          // номери +7 не приймаємо
+      ct.setCustomValidity('Вкажіть номер із кодом країни. Номери з кодом +7 не приймаємо.');
+      ct.addEventListener('input', function () { ct.setCustomValidity(''); }, { once: true });
+      ct.reportValidity(); return;
+    }
     if (f.dataset.sending === '1') return;
     f.dataset.sending = '1';
     var btn = f.querySelector('button[type="submit"]');
