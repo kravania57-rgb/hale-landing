@@ -201,7 +201,7 @@
     <sc-if value="{{ isConsult }}" hint-placeholder-val="{{ true }}">
       <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #fbf2ea; border: 1px solid #C0764E33; border-radius: 14px; padding: 14px 20px; margin-bottom: 18px; animation: haleTab .35s ease both;"><span style="width: 7px; height: 7px; border-radius: 999px; background: #C0764E; flex: none;"></span><span style="font-family: 'Eastman', sans-serif; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: #7a2813;">Запис відкрито</span><span style="font-size: 13px; color: #7a5c50;">— після заявки менеджер звʼяжеться з вами та підбере зручний час</span></div>
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; animation: haleTab .35s ease both;">
-        <div style="background: #fbfaf4; color: #3a4034; border-radius: 22px; padding: 32px; display: flex; flex-direction: column; gap: 14px; position: relative; border: 1px solid #49422440; box-shadow: 0 26px 58px -34px rgba(4,44,41,.4); transform: scale(1.015);">
+        <div id="vedennya" style="background: #fbfaf4; color: #3a4034; border-radius: 22px; padding: 32px; display: flex; flex-direction: column; gap: 14px; position: relative; border: 1px solid #49422440; box-shadow: 0 26px 58px -34px rgba(4,44,41,.4); transform: scale(1.015);">
           <div style="position: absolute; top: 18px; right: 18px; background: #494224; color: #fff; font-size: 11px; padding: 5px 11px; border-radius: 999px;">Флагман</div>
           <div style="font-family: 'Eastman', monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #494224;">Супровід · 4 тижні</div>
           <h3 style="font-family: 'Calvino', serif; font-weight: 400; font-size: 26px; margin: 0; color: #042c29;">Ведення</h3>
@@ -596,8 +596,16 @@ class Component extends DCLogic {
     let el = null;
     try { el = document.querySelector(location.hash); } catch (e) { return; }
     if (!el) return;
-    const y = el.getBoundingClientRect().top + window.pageYOffset - 88;
-    window.scrollTo({ top: Math.max(0, y), behavior: 'auto' });
+    // миттєво, і ще кілька разів, поки довантажуються картинки й шрифти; людина почала гортати — не заважаємо
+    let stop = false;
+    const off = () => { stop = true; };
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach((n) => window.addEventListener(n, off, { once: true, passive: true }));
+    const aim = () => {
+      if (stop) return;
+      const y = Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - 88);
+      if (Math.abs(y - window.pageYOffset) > 4) window.scrollTo({ top: y, behavior: 'instant' });
+    };
+    [0, 250, 600, 1200, 2000, 3000].forEach((t) => setTimeout(aim, t));
   }
   initMailerLite() {
     if (this.mlInit) return;
