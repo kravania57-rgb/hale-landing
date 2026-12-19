@@ -22,6 +22,38 @@
     return '';
   }
 
+  // ===== Захист від ботів: Cloudflare Turnstile. Ключ сайту публічний; порожньо — вимкнено. Не завантажилась — заявка все одно йде.
+  var TS_KEY = '';
+  var tsTok = '', tsFail = false, tsAsk = false, tsWait = [], tsForm = null;
+  function tsSet(t) { tsTok = t || ''; tsFail = !t; tsAsk = false; tsWait.splice(0).forEach(function (f) { f(); }); }
+  function tsStart(f) {
+    if (!TS_KEY || tsForm) return;
+    tsForm = f;
+    var box = document.createElement('div');
+    f.insertBefore(box, f.querySelector('button[type="submit"]'));
+    window.haleTs = function () {
+      window.turnstile.render(box, { sitekey: TS_KEY, appearance: 'interaction-only', language: 'uk', size: 'flexible', 'response-field': false,
+        callback: tsSet, 'before-interactive-callback': function () { tsAsk = true; }, 'expired-callback': function () { tsTok = ''; }, 'error-callback': function () { tsSet(''); return true; } });
+    };
+    var s = document.createElement('script');
+    s.async = true; s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=haleTs';
+    s.onerror = function () { tsSet(''); };
+    document.head.appendChild(s);
+  }
+  function tsToken(f) {                                       // чекаємо до 5 секунд, а якщо треба поставити галочку — до хвилини
+    if (!TS_KEY) return Promise.resolve('');
+    tsStart(f);
+    if (tsTok || tsFail) return Promise.resolve(tsTok);
+    return new Promise(function (r) { var go = function () { r(tsTok); }; tsWait.push(go);
+      var btn = f.querySelector('button[type="submit"]');
+      function ask() { if (btn) btn.textContent = 'Поставте галочку вище ↑'; setTimeout(go, 60000); }
+      if (tsAsk) ask(); else setTimeout(function () { tsAsk ? ask() : go(); }, 5000); });
+  }
+  document.addEventListener('focusin', function (e) {
+    var f = e.target && e.target.closest && e.target.closest('form[data-lead]');
+    if (f) tsStart(f);
+  });
+
   document.addEventListener('submit', function (e) {
     var f = e.target;
     if (!f || !f.matches || !f.matches('form[data-lead]')) return;
@@ -48,8 +80,11 @@
     };
     try { if (window.gtag) window.gtag('event', 'generate_lead', { form: 'consultation', format: payload.format }); } catch (x) {}
     try { if (window.fbq) window.fbq('track', 'SubmitApplication', { content_name: 'Консультація' }); } catch (x) {}
-    fetch(url, { method: 'POST', mode: 'no-cors', keepalive: true,
-                 headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
+    tsToken(f).then(function (t) {
+      if (t) payload.ts = t;
+      return fetch(url, { method: 'POST', mode: 'no-cors', keepalive: true,
+                 headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+    })
       .then(function () { location.href = '/thanks.html'; })
       .catch(function () {                                    // мережа/скрипт недоступні → резервний шлях
         f.dataset.sending = ''; f.dataset.fallback = '1';
